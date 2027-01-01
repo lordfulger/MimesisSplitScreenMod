@@ -28,6 +28,9 @@ namespace SplitScreen
         private static Renderer[] _hideForP2 = Array.Empty<Renderer>();
         private static SkinnedMeshRenderer _p1Head;
         private static Material _p1HeadVisible, _p1HeadSaved;
+        private static SkinnedMeshRenderer _p1Body;
+        private static MaterialPropertyBlock _headBlock, _headBlockSaved;
+        private static bool _headBlockSet;
         private static ProtoActor _p1Cached;
 
         // HUD confinement
@@ -492,6 +495,7 @@ namespace SplitScreen
                     {
                         _p1Head = sw.headRenderer;
                         _p1HeadVisible = sw.headlessRenderer.sharedMaterial;
+                        _p1Body = sw.headlessRenderer as SkinnedMeshRenderer;
                     }
                 }
             }
@@ -644,6 +648,19 @@ namespace SplitScreen
             {
                 _p1HeadSaved = _p1Head.sharedMaterial;
                 _p1Head.sharedMaterial = _p1HeadVisible;
+                // Mods that recolour the body do it per body part; the head must get the body's colours too.
+                try
+                {
+                    if (_p1Body != null)
+                    {
+                        if (_headBlock == null) { _headBlock = new MaterialPropertyBlock(); _headBlockSaved = new MaterialPropertyBlock(); }
+                        _p1Head.GetPropertyBlock(_headBlockSaved, 0);
+                        _p1Body.GetPropertyBlock(_headBlock, 0);
+                        _p1Head.SetPropertyBlock(_headBlock, 0);
+                        _headBlockSet = true;
+                    }
+                }
+                catch { }
             }
         }
 
@@ -679,6 +696,7 @@ namespace SplitScreen
             {
                 _p1Head.sharedMaterial = _p1HeadSaved;
                 _p1HeadSaved = null;
+                if (_headBlockSet) { _headBlockSet = false; try { _p1Head.SetPropertyBlock(_headBlockSaved, 0); } catch { } }
             }
         }
 

@@ -54,7 +54,7 @@ namespace SplitScreen
             _showAllRooms = _cat.CreateEntry("DrawWholeDungeon", false, description: "Draw and light the entire dungeon while player 2 is in, instead of only the rooms around each player. Much slower; only for troubleshooting.");
             _showKeys = _cat.CreateEntry("ShowKeys", true, description: "Show the mod's keys along the top of the screen between matches.");
             _joinKey = _cat.CreateEntry("JoinLeaveKey", Key.F6, description: "Keyboard key that adds/removes player 2 (controller: Start to join, hold Back+Start to leave).");
-            _lightLog = _cat.CreateEntry("LightingLog", false, description: "Write lighting details to the log (for reporting a too-dark picture). Costs some speed; leave off otherwise.");
+            _lightLog = _cat.CreateEntry("WriteLightingLog", false, description: "Write lighting details to the log (for reporting a too-dark picture). Costs some speed; leave off otherwise.");
             _layoutKey = _cat.CreateEntry("LayoutKey", Key.F7, description: "Keyboard key that switches between side-by-side and top/bottom.");
         }
 

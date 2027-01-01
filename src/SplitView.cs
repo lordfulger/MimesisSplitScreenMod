@@ -150,7 +150,7 @@ namespace SplitScreen
                 }
                 else _p2Cam.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
                 if (!_p2Cam.enabled) _p2Cam.enabled = true;
-                try { ReportProbes(); } catch (Exception e) { _probeReportAt = float.MaxValue; MelonLogger.Msg("baked light: could not be read (" + e.Message + ")"); }
+                if (Prefs.LightingLog) try { ReportProbes(); } catch (Exception e) { _probeReportAt = float.MaxValue; MelonLogger.Msg("baked light: could not be read (" + e.Message + ")"); }
                 if (Prefs.LightingLog || _test != 0) ApplyLightingTest(main);
                 Splitting = true;
                 _mirror = !own;
@@ -597,7 +597,7 @@ namespace SplitScreen
                     if (report != _ambientReport)
                     {
                         _ambientReport = report;
-                        MelonLogger.Msg($"player 2's ambient light: {report} ({RenderSettings.ambientLight}).");
+                        if (Prefs.LightingLog) MelonLogger.Msg($"player 2's ambient light: {report} ({RenderSettings.ambientLight}).");
                     }
                 }
             }

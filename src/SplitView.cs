@@ -71,7 +71,7 @@ namespace SplitScreen
             }
         }
 
-        /// <summary>True while the game's loading screen is showing.</summary>
+        /// <summary>True while the game shows something meant for the whole screen: loading, a video, the FIGHT banner.</summary>
         public static bool LoadingScreenUp
         {
             get
@@ -79,7 +79,13 @@ namespace SplitScreen
                 try
                 {
                     var ui = Hub.s != null ? Hub.s.uiman : null;
-                    return ui != null && ui.ui_sceneloading != null && ui.ui_sceneloading.gameObject.activeInHierarchy;
+                    if (ui == null) return false;
+                    if (ui.ui_sceneloading != null && ui.ui_sceneloading.gameObject.activeInHierarchy) return true;
+                    // full-screen videos (being thrown out of the tram, ...)
+                    if (ui.videoPlayLayer != null && ui.videoPlayLayer.gameObject.activeInHierarchy) return true;
+                    // the FIGHT banner that opens a death match
+                    var fight = ui.deathMatchOpenFightUI;
+                    return fight != null && fight.gameObject.activeInHierarchy && !fight._playAnimationCompleted;
                 }
                 catch { return false; }
             }
@@ -949,13 +955,36 @@ namespace SplitScreen
         /// The game draws either the outdoors or the inside of the building, whichever player 1 is in.
         /// While the players are in different ones, draw both.
         /// </summary>
+        private static bool _p2Indoor;
+
+        /// <summary>The game hides characters player 1 cannot see; true when player 2 can see this one.</summary>
+        public static bool VisibleToPlayer2(ProtoActor actor)
+        {
+            try
+            {
+                var ctl = P2Manager.Controller;
+                if (!Splitting || ctl == null || !ctl.HasView || actor == null) return false;
+                if (actor == ctl.Actor) return true;
+                var scene = Hub.Main as GamePlayScene;
+                var culler = scene != null ? scene.dungenCuller : null;
+                if (culler == null) return false;
+                var tile = actor.UpdateCullingTile(culler);
+                return _p2Indoor ? tile != null && culler.IsTileVisible(tile) : tile == null;
+            }
+            catch { return false; }
+        }
+
         private static void UpdateAreas(P2Controller ctl)
         {
             var scene = Hub.s != null && Hub.s.pdata != null ? Hub.s.pdata.main as GamePlayScene : null;
             if (scene == null || ctl == null || ctl.Actor == null) { _bothAreas = false; return; }
             Vector3 at = ctl.ViewPosition;
             bool p1In = !scene.IsCameraTargetOutdoor(); // what player 1's screen shows, also while they spectate
-            bool apart = scene.CheckPosIsIndoor(in at) != p1In;
+            bool p2In = scene.CheckPosIsIndoor(in at);
+            _p2Indoor = p2In;
+            bool apart = p2In != p1In;
+            // The game only moves the sun while player 1 looks at the outdoors.
+            if (apart && !p2In && scene.skyAndWeather != null) scene.skyAndWeather.SetTime(scene.worldTime);
             if (apart == _bothAreas) return;
             _applyingAreas = true;
             try

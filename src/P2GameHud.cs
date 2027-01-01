@@ -314,6 +314,22 @@ namespace SplitScreen
         private static readonly Dictionary<string, UIScreenEffectBase> _effects = new Dictionary<string, UIScreenEffectBase>();
 
         /// <summary>Plays one of the game's screen effects for player 2. Returns its key, or null if it could not.</summary>
+        /// <summary>The "- Zone N -" title shown on arrival, on player 2's part of the screen as well.</summary>
+        public static void ShowZoneStart(GameObject prefab)
+        {
+            if (_root == null || prefab == null) return;
+            try
+            {
+                var go = UnityEngine.Object.Instantiate(prefab, _root.transform, false);
+                SetLayer(go.transform);
+                var ui = go.GetComponent<UIPrefab_ZoneStart>();
+                if (ui == null) { UnityEngine.Object.Destroy(go); return; }
+                ui.Show();
+                UnityEngine.Object.Destroy(go, 12f); // it hides itself when its animation ends
+            }
+            catch (Exception e) { MelonLogger.Warning($"could not show the zone title for player 2: {e.Message}"); }
+        }
+
         public static string PlayScreenEffect(GameObject prefab, float seconds, bool looping)
         {
             if (_root == null || prefab == null) return null;

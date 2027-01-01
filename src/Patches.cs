@@ -663,4 +663,23 @@ namespace SplitScreen
     {
         private static void Prefix(VWorld __instance) { P2Manager.OnWorldDestroyed(__instance); }
     }
+
+    /// <summary>Characters are hidden when player 1 cannot see them (other area, other rooms); keep those player 2 can see.</summary>
+    [HarmonyPatch(typeof(ProtoActor), nameof(ProtoActor.ApplyCullingVisibility))]
+    internal static class Patch_ActorCulling
+    {
+        private static void Prefix(ProtoActor __instance, ref bool visible)
+        {
+            if (!visible && SplitView.Splitting && SplitView.VisibleToPlayer2(__instance)) visible = true;
+        }
+    }
+
+    [HarmonyPatch(typeof(UIManager), nameof(UIManager.ShowZoneStart))]
+    internal static class Patch_ZoneStart
+    {
+        private static void Postfix(UIManager __instance)
+        {
+            if (SplitView.Splitting) P2GameHud.ShowZoneStart(__instance.prefab_ZoneStart);
+        }
+    }
 }

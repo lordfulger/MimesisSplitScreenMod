@@ -119,3 +119,9 @@ dotnet build -c Release -p:GameManaged="<MIMESIS>/MIMESIS_Data/Managed" -p:Melon
 
 `src/` is the main mod (`SplitScreen.dll`); `looks/` is the add-on that lets player 2 use Mimesis Color
 Customization (`SplitScreenLooks.dll`, built against `lib/MimesisColorCustomization.dll`).
+
+## Releases
+
+The packaged mod for the current version lives in `release/`. Pushing a commit that raises
+`version_number` in `manifest.json` (with the matching zip in `release/`) publishes it to the
+Releases tab automatically.

@@ -1,5 +1,7 @@
 using HarmonyLib;
 using Mimic.Actors;
+using Mimic.Character;
+using MelonLoader;
 using Mimic.InputSystem;
 using ReluNetwork.ConstEnum;
 using ReluProtocol;
@@ -681,5 +683,74 @@ namespace SplitScreen
         {
             if (SplitView.Splitting) P2GameHud.ShowZoneStart(__instance.prefab_ZoneStart);
         }
+    }
+
+    /// <summary>"Any controller button" (B closes menus) must not come from player 2's controller.</summary>
+    [HarmonyPatch(typeof(InputManager), nameof(InputManager.GetPressedGamepadKeyString))]
+    internal static class Patch_PressedGamepadKey
+    {
+        private static bool Prefix(ref string __result)
+        {
+            if (!InputIsolation.Applied) return true;
+            __result = InputIsolation.P1PressedKey();
+            return false;
+        }
+    }
+
+    // ---- player 2 gets the first-person body ---------------------------------------
+
+    /// <summary>
+    /// The game gives your own character a body whose arms are animated for first person, and everybody
+    /// else an ordinary one. Player 2 looks out of their own eyes too, so give them the same as player 1.
+    /// </summary>
+    [HarmonyPatch(typeof(ProtoActor), nameof(ProtoActor.InstantiatePuppet))]
+    internal static class Patch_Player2Body
+    {
+        private static void Prefix(ProtoActor __instance, ref GameObject prefab)
+        {
+            try
+            {
+                if (!P2Manager.IsPlayer2(__instance) || Prefs.HideOwnBody) return;
+                var info = Hub.s.dataman.ExcelDataManager.GetPlayerInfo(__instance.playerMasterID);
+                var row = info != null ? Hub.s.tableman.monsterPuppet.FindRow(info.FppPuppetName) : null;
+                if (row == null || row.prefab == null || row.prefab.GetComponent<PuppetPersonViewModeSwitcher>() == null) return;
+                prefab = row.prefab;
+                __instance.puppetName = info.FppPuppetName;
+            }
+            catch (System.Exception e) { MelonLogger.Warning("player 2 keeps the ordinary body: " + e.Message); }
+        }
+
+        private static void Postfix(ProtoActor __instance)
+        {
+            try
+            {
+                if (!P2Manager.IsPlayer2(__instance) || __instance.puppet == null) return;
+                var sw = __instance.puppet.GetComponent<PuppetPersonViewModeSwitcher>();
+                if (sw == null) return;
+                sw.SwitchMode(PersonViewMode.Third); // player 1 must see their head; it is hidden for player 2's camera only
+                MelonLogger.Msg("player 2 has the first-person body, like player 1.");
+            }
+            catch (System.Exception e) { MelonLogger.Warning("player 2's head may be missing: " + e.Message); }
+        }
+    }
+
+    /// <summary>...and that body must not switch its head or hats off again for everyone.</summary>
+    [HarmonyPatch(typeof(Mimic.Animation.StateBasedPersonViewModeSwitcher), "SwitchMode")]
+    internal static class Patch_Player2HeadStays
+    {
+        private static bool Prefix(Animator animator) { return !P2Manager.OwnsBody(animator); }
+    }
+
+    /// <summary>Its camera shakes would shake player 1's camera.</summary>
+    [HarmonyPatch(typeof(Mimic.Animation.MMFPlayerTrigger), "TriggerMMFPlayer")]
+    internal static class Patch_Player2Shake
+    {
+        private static bool Prefix(Animator animator) { return !P2Manager.OwnsBody(animator); }
+    }
+
+    [HarmonyPatch(typeof(Mimic.Animation.PuppetScript), nameof(Mimic.Animation.PuppetScript.PlayHitFeedback))]
+    internal static class Patch_Player2HitFeedback
+    {
+        private static bool Prefix(Mimic.Animation.PuppetScript __instance) { return !P2Manager.IsPlayer2(__instance.Owner); }
     }
 }

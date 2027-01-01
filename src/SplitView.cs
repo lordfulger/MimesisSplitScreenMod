@@ -438,6 +438,8 @@ namespace SplitScreen
         }
 
         private static MaterialPropertyBlock _ownBodyBlock;
+        private static int _bodyWorn;
+        private static object _bodyPuppet;
 
         private static void RefreshVisibilityLists(P2Controller ctl)
         {
@@ -445,8 +447,12 @@ namespace SplitScreen
             var body = ctl.SpectateTarget != null ? ctl.SpectateTarget : ctl.Actor;
             object held = null;
             try { held = body != null ? body.handheldItem : null; } catch { }
-            if (body != _bodyOwner || !ReferenceEquals(held, _bodyHeld))
+            int worn = 0;
+            try { if (body != null) foreach (var a in body.accessoryItems) worn = worn * 31 + (a == null ? 1 : a.GetHashCode()); } catch { }
+            var puppet = body != null ? body.puppet : null;
+            if (body != _bodyOwner || !ReferenceEquals(held, _bodyHeld) || worn != _bodyWorn || !ReferenceEquals(puppet, _bodyPuppet))
             {
+                _bodyWorn = worn; _bodyPuppet = puppet;
                 _bodyOwner = body;
                 _bodyHeld = held;
                 _hideForP2 = Array.Empty<Renderer>();
@@ -457,7 +463,18 @@ namespace SplitScreen
                     if (sw == null) sw = body.GetComponentInChildren<PuppetPersonViewModeSwitcher>(true);
                     bool headOnly = !Prefs.HideOwnBody && sw != null && sw.headRenderer != null;
                     DropOwnBody();
-                    if (headOnly) _hideForP2 = new Renderer[] { sw.headRenderer };
+                    if (headOnly)
+                    {
+                        // the first-person body: only the head, and whatever the game hides from its wearer
+                        var hide = new List<Renderer> { sw.headRenderer };
+                        try
+                        {
+                            foreach (var a in body.accessoryItems)
+                                if (a != null && a.IsHideMyCamera && a.Transform != null) hide.AddRange(a.Transform.GetComponentsInChildren<Renderer>(true));
+                        }
+                        catch { }
+                        _hideForP2 = hide.ToArray();
+                    }
                     else
                     {
                         // everything on the body, except what they hold in their hand

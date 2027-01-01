@@ -55,6 +55,7 @@ namespace SplitScreen
             if (LastActivePad != null && !LastActivePad.added) LastActivePad = null;
 
             if (!Applied) return;
+            NarrowMenus();
             if (P1Pad != null && !P1Pad.added) { P1Pad = null; Rebind(); }
             if (P1Pad == null)
             {
@@ -83,6 +84,51 @@ namespace SplitScreen
             P1Pad = null;
             P2Pad = null;
             Rebind();
+            try { if (_menuActions != null) _menuActions.devices = null; } catch { }
+            _menuActions = null;
+        }
+
+        private static InputActionAsset _menuActions;
+        private static Gamepad _menuPad;
+        private static int _menuDevices;
+
+        /// <summary>The game's menus listen to every controller; leave player 2's out.</summary>
+        private static void NarrowMenus()
+        {
+            try
+            {
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                var module = es != null ? es.currentInputModule as UnityEngine.InputSystem.UI.InputSystemUIInputModule : null;
+                var asset = module != null ? module.actionsAsset : null;
+                if (asset == null) return;
+                int count = InputSystem.devices.Count;
+                if (asset == _menuActions && _menuPad == P1Pad && _menuDevices == count) return;
+                if (_menuActions != null && asset != _menuActions) _menuActions.devices = null;
+                var list = new System.Collections.Generic.List<UnityEngine.InputSystem.InputDevice>();
+                foreach (var d in InputSystem.devices)
+                {
+                    if (d is Gamepad ? d != P1Pad : d is Joystick) continue;
+                    list.Add(d);
+                }
+                asset.devices = list.ToArray();
+                _menuActions = asset; _menuPad = P1Pad; _menuDevices = count;
+            }
+            catch (Exception e)
+            {
+                if (!_menusReported) { _menusReported = true; MelonLogger.Warning("could not keep player 2's controller out of player 1's menus: " + e.Message); }
+            }
+        }
+
+        private static bool _menusReported;
+
+        /// <summary>The controller button player 1 pressed this frame, by the game's names, or null.</summary>
+        public static string P1PressedKey()
+        {
+            var p = P1Pad;
+            if (!Usable(p)) return null;
+            foreach (var b in InputManager.GamepadTable)
+                if (b.Item2(p).wasPressedThisFrame) return b.Item1;
+            return null;
         }
 
         /// <summary>Have the game rebuild its button bindings; our hook then narrows them to player 1's devices.</summary>

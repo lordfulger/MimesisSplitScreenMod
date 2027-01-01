@@ -17,7 +17,12 @@ namespace SplitScreen
         private static float _lastTick = -10f, _ignoreUntil;
         private static GUIStyle _title, _item, _hint;
 
-        private static readonly string[] Rows = { "Turn speed", "Look up / down speed", "Invert look up / down", "Stick deadzone", "Controls", "Resume", "Leave the game (remove player 2)" };
+        private static int _page; // 0 = menu, 1 = settings
+        private static readonly string[] MainRows = { "Continue Game", "Settings", "Controls", "Leave (remove player 2)" };
+        private static readonly string[] SettingRows = { "Turn speed", "Look up / down speed", "Invert look up / down", "Stick deadzone", "Back" };
+        private static string[] Rows => _page == 1 ? SettingRows : MainRows;
+        private static readonly System.Collections.Generic.List<string> _shown = new System.Collections.Generic.List<string>();
+        private static string _sheet;
 
         private static readonly string[] Controls =
         {
@@ -40,6 +45,7 @@ namespace SplitScreen
         {
             if (!Open) return;
             Open = false; _controls = false;
+            P2MenuLook.Close();
             Prefs.Save();
         }
 
@@ -57,15 +63,21 @@ namespace SplitScreen
 
             if (pad.startButton.wasPressedThisFrame && !pad.selectButton.isPressed)
             {
-                if (Open) Close(); else { Open = true; _row = 0; _controls = false; }
+                if (Open) Close(); else { Open = true; _page = 0; _row = 0; _controls = false; P2MenuLook.Open(); Refresh(); }
                 return;
             }
             if (!Open) return;
+            try { Steer(pad); }
+            finally { if (Open) Refresh(); }
+        }
+
+        private static void Steer(UnityEngine.InputSystem.Gamepad pad)
+        {
             if (pad.selectButton.isPressed) return; // Back + Start is the leave hold
 
             if (pad.buttonEast.wasPressedThisFrame)
             {
-                if (_controls) _controls = false; else Close();
+                if (_controls) _controls = false; else if (_page == 1) { _page = 0; _row = 1; } else Close();
                 return;
             }
             if (_controls) { if (pad.buttonSouth.wasPressedThisFrame) _controls = false; return; }
@@ -91,18 +103,46 @@ namespace SplitScreen
 
             if (pad.buttonSouth.wasPressedThisFrame)
             {
-                switch (_row)
+                if (_page == 1)
                 {
-                    case 2: Prefs.SetInvertY(!Prefs.InvertY); break;
-                    case 4: _controls = true; break;
-                    case 5: Close(); break;
-                    case 6: Close(); P2Manager.Leave(); break;
+                    if (_row == 2) Prefs.SetInvertY(!Prefs.InvertY);
+                    else if (_row == 4) { _page = 0; _row = 1; }
+                }
+                else switch (_row)
+                {
+                    case 0: Close(); break;
+                    case 1: _page = 1; _row = 0; break;
+                    case 2: _controls = true; break;
+                    case 3: Close(); P2Manager.Leave(); break;
                 }
             }
         }
 
+        /// <summary>Bring the copy of the game's menu up to date.</summary>
+        private static void Refresh()
+        {
+            if (!P2MenuLook.Showing) return;
+            _shown.Clear();
+            var rows = Rows;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                string v = Value(i);
+                _shown.Add(v.Length == 0 ? rows[i] : rows[i] + "   [ " + v + " ]");
+            }
+            if (_controls && _sheet == null)
+            {
+                var b = new System.Text.StringBuilder();
+                for (int i = 0; i < Controls.Length; i += 2)
+                    b.Append("<color=#FF9A33>").Append(Controls[i]).Append("</color><pos=50%>").Append(Controls[i + 1]).Append('\n');
+                _sheet = b.ToString();
+            }
+            string hint = _controls ? "B: back" : _page == 1 ? "Left / Right: change    B: back" : "A: select    B: close";
+            P2MenuLook.Set(_shown, _row, _controls ? _sheet : null, hint);
+        }
+
         private static void Adjust(int by)
         {
+            if (_page != 1) return;
             switch (_row)
             {
                 case 0: Prefs.SetLookSpeedX(Prefs.LookSpeedX + by * 5f); break;
@@ -114,12 +154,13 @@ namespace SplitScreen
 
         private static string Value(int row)
         {
+            if (_page != 1) return "";
             switch (row)
             {
-                case 0: return $"◄  {Prefs.LookSpeedX:0}  ►";
-                case 1: return $"◄  {Prefs.LookSpeedY:0}  ►";
-                case 2: return Prefs.InvertY ? "◄  on  ►" : "◄  off  ►";
-                case 3: return $"◄  {Prefs.Deadzone * 100f:0}%  ►";
+                case 0: return $"{Prefs.LookSpeedX:0}";
+                case 1: return $"{Prefs.LookSpeedY:0}";
+                case 2: return Prefs.InvertY ? "on" : "off";
+                case 3: return $"{Prefs.Deadzone * 100f:0}%";
                 default: return "";
             }
         }
@@ -127,7 +168,7 @@ namespace SplitScreen
         /// <summary>Drawn over player 2's part of the screen.</summary>
         public static void Draw(Rect half)
         {
-            if (!Open) return;
+            if (!Open || P2MenuLook.Showing) return; // plain version, only if the game's menu could not be copied
             if (_title == null)
             {
                 _title = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 24, fontStyle = FontStyle.Bold };

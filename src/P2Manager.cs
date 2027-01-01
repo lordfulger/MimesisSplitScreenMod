@@ -27,6 +27,23 @@ namespace SplitScreen
         /// <summary>Kept after player 2 leaves, so the game's "has left" line can still name them.</summary>
         public static ulong LastFakeSteamID { get; private set; }
         /// <summary>Player 2's body without Unity's slow null check (for code that runs for every body every frame).</summary>
+        /// <summary>True for player 2's character, also while it is still being created.</summary>
+        public static bool IsPlayer2(ProtoActor actor)
+        {
+            if (actor is null || Session == null || actor.ActorType != ReluProtocol.Enum.ActorType.Player) return false;
+            if (ReferenceEquals(actor, ActorRef)) return true;
+            ulong id = Session.AssignedSteamID;
+            return (id != 0UL && actor.steamID == id) || (Session.ActorID != 0 && actor.ActorID == Session.ActorID);
+        }
+
+        /// <summary>True when this animator moves player 2's body.</summary>
+        public static bool OwnsBody(Animator animator)
+        {
+            if (!Active || animator == null) return false;
+            var p = animator.GetComponent<Mimic.Animation.PuppetScript>();
+            return p != null && IsPlayer2(p.Owner);
+        }
+
         public static ProtoActor ActorRef => Controller != null ? Controller.Actor : null;
         public static string LastFakeSteamIDText { get; private set; }
         public static string LastName { get; private set; }

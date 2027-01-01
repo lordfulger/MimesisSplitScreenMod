@@ -19,6 +19,8 @@ namespace SplitScreen
 
         private static Camera _cam;
         private static GameObject _root;
+        /// <summary>Everything drawn on player 2's part of the screen hangs under this; null while there is none.</summary>
+        public static Transform Root => _root != null ? _root.transform : null;
         private static UIPrefab_InGame _status;
         private static UIPrefab_Inventory _items;
         private static UIPrefab_crosshair _cross;
@@ -386,7 +388,7 @@ namespace SplitScreen
             }
         }
 
-        private static void SetLayer(Transform t)
+        public static void SetLayer(Transform t)
         {
             t.gameObject.layer = UILayer;
             for (int i = 0; i < t.childCount; i++) SetLayer(t.GetChild(i));

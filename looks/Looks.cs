@@ -8,7 +8,7 @@ using Steamworks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(SplitScreenLooks.Looks), "SplitScreenLooks", "0.8.17", "Lordfulger")]
+[assembly: MelonInfo(typeof(SplitScreenLooks.Looks), "SplitScreenLooks", "0.8.18", "Lordfulger")]
 [assembly: MelonGame("ReLUGames", "MIMESIS")]
 [assembly: MelonAdditionalDependencies("SplitScreen", "MimesisColorCustomization")]
 

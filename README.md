@@ -122,6 +122,9 @@ Customization (`SplitScreenLooks.dll`, built against `lib/MimesisColorCustomizat
 
 ## Releases
 
-The packaged mod for the current version lives in `release/`. Pushing a commit that raises
-`version_number` in `manifest.json` (with the matching zip in `release/`) publishes it to the
-Releases tab automatically.
+The packaged mod for the current version lives in `release/`. Pushing a commit to `main` that raises
+`version_number` in `manifest.json` (with the matching zip in `release/`) publishes it automatically:
+
+- to this repository's Releases tab;
+- to Thunderstore (`Lordfulger/SplitScreen` in the MIMESIS community), if the repository secret
+  `THUNDERSTORE_TOKEN` holds a Thunderstore service-account token for the `Lordfulger` team.

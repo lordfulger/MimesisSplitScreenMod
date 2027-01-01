@@ -472,6 +472,137 @@ namespace SplitScreen
         }
     }
 
+    // ---- being hit: the flash, the shake and the follow-up effects are for "the local player" ----
+
+    [HarmonyPatch(typeof(ProtoActor), nameof(ProtoActor.PlaySkillHitEffect))]
+    internal static class Patch_HitEffect
+    {
+        private static void Prefix(ProtoActor __instance, bool playAnimation, out P2Context.Scope? __state)
+        {
+            __state = null;
+            if (!ReferenceEquals(__instance, P2Manager.ActorRef) || __instance == null) return;
+            __state = P2Context.Enter(actAsAvatar: true);
+            if (playAnimation) SplitView.Shake();
+        }
+
+        private static void Finalizer(P2Context.Scope? __state) { if (__state.HasValue) __state.Value.Dispose(); }
+    }
+
+    /// <summary>Remembers which screen effects were started for player 2.</summary>
+    [HarmonyPatch(typeof(ProtoActor.EffectPlayer.ScreenEffectData), "PlayEffect")]
+    internal static class Patch_ScreenEffectOwner
+    {
+        public static readonly System.Collections.Generic.HashSet<object> ForP2 = new System.Collections.Generic.HashSet<object>();
+
+        private static void Prefix(object __instance, ProtoActor actor)
+        {
+            if (actor != null && ReferenceEquals(actor, P2Manager.ActorRef)) ForP2.Add(__instance);
+            else if (ForP2.Count > 0) ForP2.Remove(__instance); // these objects are reused
+        }
+    }
+
+    /// <summary>The later steps of a screen effect (it runs over several frames) stay player 2's.</summary>
+    [HarmonyPatch]
+    internal static class Patch_ScreenEffectSteps
+    {
+        private static System.Reflection.FieldInfo _data;
+
+        private static System.Collections.Generic.IEnumerable<System.Reflection.MethodBase> TargetMethods()
+        {
+            const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+            foreach (var t in typeof(ProtoActor.EffectPlayer.ScreenEffectData).GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+            {
+                if (!t.Name.Contains("<PlayEffect>")) continue;
+                var move = t.GetMethod("MoveNext", all);
+                System.Reflection.FieldInfo data = null;
+                foreach (var f in t.GetFields(all)) if (f.FieldType == typeof(ProtoActor.EffectPlayer.ScreenEffectData)) { data = f; break; }
+                if (move == null || data == null) continue;
+                _data = data;
+                yield return move;
+                yield break;
+            }
+        }
+
+        private static void Prefix(object __instance, out P2Context.Scope? __state)
+        {
+            __state = null;
+            if (_data == null || Patch_ScreenEffectOwner.ForP2.Count == 0 || P2Manager.ActorRef == null) return;
+            var data = _data.GetValue(__instance);
+            if (data != null && Patch_ScreenEffectOwner.ForP2.Contains(data)) __state = P2Context.Enter(actAsAvatar: true);
+        }
+
+        private static void Finalizer(P2Context.Scope? __state) { if (__state.HasValue) __state.Value.Dispose(); }
+    }
+
+    [HarmonyPatch(typeof(UIManager), nameof(UIManager.PlayScreenEffect))]
+    internal static class Patch_ScreenEffect
+    {
+        private static bool Prefix(GameObject prefab, float durationSec, ref string __result)
+        {
+            if (!P2Context.Active || !SplitView.Splitting) return true;
+            __result = P2GameHud.PlayScreenEffect(prefab, durationSec, false) ?? "";
+            return false; // never on player 1's screen
+        }
+    }
+
+    [HarmonyPatch(typeof(UIManager), nameof(UIManager.PlayLoopingScreenEffect))]
+    internal static class Patch_ScreenEffectLoop
+    {
+        private static bool Prefix(GameObject prefab, ref string __result)
+        {
+            if (!P2Context.Active || !SplitView.Splitting) return true;
+            __result = P2GameHud.PlayScreenEffect(prefab, 0f, true) ?? "";
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(UIManager), nameof(UIManager.StopScreenEffect))]
+    internal static class Patch_ScreenEffectStop
+    {
+        private static bool Prefix(string effectKey) => !P2GameHud.StopScreenEffect(effectKey);
+    }
+
+    /// <summary>Some hits pull the local player's camera toward the attacker; that camera is player 1's.</summary>
+    [HarmonyPatch(typeof(CameraManager), nameof(CameraManager.ZoomToTarget))]
+    internal static class Patch_HitZoom
+    {
+        private static bool Prefix() => !P2Context.Active;
+    }
+
+    // ---- dropping: the game decides "dropped" or "put away" by whether the item is still in the
+    // inventory. Player 2's inventory update arrives a moment after the item leaves the hand, so tell
+    // the game the item player 2 just asked to drop is already gone.
+
+    [HarmonyPatch(typeof(ProtoActor.Inventory), nameof(ProtoActor.Inventory.SendReleaseItem))]
+    internal static class Patch_Drop
+    {
+        public static long ItemId;
+        public static float Until;
+
+        private static void Prefix(ProtoActor.Inventory __instance)
+        {
+            try
+            {
+                var owner = __instance.owner;
+                if (owner == null || !ReferenceEquals(owner, P2Manager.ActorRef) || owner.handheldItem == null) return;
+                ItemId = owner.handheldItem.ItemID;
+                Until = Time.unscaledTime + 1.5f;
+            }
+            catch { }
+        }
+    }
+
+    [HarmonyPatch(typeof(ProtoActor.Inventory), nameof(ProtoActor.Inventory.FindItemByID))]
+    internal static class Patch_DroppedItem
+    {
+        private static void Postfix(ProtoActor.Inventory __instance, long itemID, ref Mimic.InventoryItem __result)
+        {
+            if (__result == null || Patch_Drop.ItemId == 0L || itemID != Patch_Drop.ItemId) return;
+            if (Time.unscaledTime > Patch_Drop.Until) { Patch_Drop.ItemId = 0L; return; }
+            if (ReferenceEquals(__instance.owner, P2Manager.ActorRef)) __result = null;
+        }
+    }
+
     /// <summary>Hosting: pick out the messages a guest's copy of this mod sends about their player 2's voice.</summary>
     [HarmonyPatch(typeof(Dissonance.Integrations.FishNet.DissonanceFishNetServer), "OnDissonanceDataReceived")]
     internal static class Patch_GuestVoice

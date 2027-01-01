@@ -309,6 +309,38 @@ namespace SplitScreen
         // ---- pop-up messages ------------------------------------------------------------
 
         /// <summary>Shows one of the game's timed pop-ups on player 2's part of the screen.</summary>
+        // ---- full-screen effects (being hit, and so on) on player 2's part of the screen ----
+
+        private static readonly Dictionary<string, UIScreenEffectBase> _effects = new Dictionary<string, UIScreenEffectBase>();
+
+        /// <summary>Plays one of the game's screen effects for player 2. Returns its key, or null if it could not.</summary>
+        public static string PlayScreenEffect(GameObject prefab, float seconds, bool looping)
+        {
+            if (_root == null || prefab == null) return null;
+            try
+            {
+                var go = UnityEngine.Object.Instantiate(prefab, _root.transform, false);
+                SetLayer(go.transform);
+                var fx = go.GetComponent<UIScreenEffectBase>();
+                if (fx == null) { UnityEngine.Object.Destroy(go); return null; }
+                if (looping) fx.PlayLoopingScreenEffect(); else fx.PlayScreenEffect(seconds);
+                go.SetActive(true);
+                string key = "p2-" + Guid.NewGuid().ToString("N");
+                _effects[key] = fx;
+                return key;
+            }
+            catch (Exception e) { MelonLogger.Warning($"could not show a screen effect for player 2: {e.Message}"); return null; }
+        }
+
+        /// <summary>True when the key was one of player 2's effects (and it is now stopped).</summary>
+        public static bool StopScreenEffect(string key)
+        {
+            if (string.IsNullOrEmpty(key) || !_effects.TryGetValue(key, out var fx)) return false;
+            _effects.Remove(key);
+            try { if (fx != null) fx.StopScreenEffect(); } catch { }
+            return true;
+        }
+
         public static void ShowToast(GameObject prefab, float seconds, object[] parameters)
         {
             if (_root == null || prefab == null) return;

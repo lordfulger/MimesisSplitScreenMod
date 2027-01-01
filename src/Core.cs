@@ -15,7 +15,7 @@ namespace SplitScreen
         }
 
         private bool _panelsHooked;
-        public const string Version = "0.8.8";
+        public const string Version = "0.8.9";
 
         public override void OnUpdate()
         {
@@ -24,6 +24,7 @@ namespace SplitScreen
             XInputFallback.Update();
             P2Manager.Update();
 
+            if (Prefs.LightingLog && Prefs.KeyDown(UnityEngine.InputSystem.Key.F10)) SplitView.NextLightingTest();
             if (Prefs.KeyDown(Prefs.LayoutKey))
             {
                 Prefs.SideBySide = !Prefs.SideBySide;

@@ -1,13 +1,19 @@
 name: Release
 
-# Publishes the packaged mod in release/ to the Releases tab whenever manifest.json carries a
-# version that has no release yet. The game's own files are not in this repository, so the zip is
-# built beforehand and committed; this workflow only publishes it.
+# Publishes the packaged mod in release/ whenever manifest.json carries a version that has no
+# release yet: to this repository's Releases tab, and to Thunderstore when the repository secret
+# THUNDERSTORE_TOKEN is set. The game's own files are not in this repository, so the zip is built
+# beforehand and committed; this workflow only publishes it.
 on:
   push:
-    branches: [main, claude/split-screen-source]
+    branches: [main]
     paths: [manifest.json, 'release/**', .github/workflows/release.yml]
   workflow_dispatch:
+    inputs:
+      thunderstore:
+        description: Upload the current version to Thunderstore even if its GitHub release already exists
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -17,21 +23,43 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Publish the new version
+      - name: Publish to the Releases tab
+        id: gh
         env:
           GH_TOKEN: ${{ github.token }}
+          HAS_TS_TOKEN: ${{ secrets.THUNDERSTORE_TOKEN != '' }}
+          FORCE_TS: ${{ inputs.thunderstore }}
         run: |
           version=$(jq -r .version_number manifest.json)
           zip="release/Lordfulger-SplitScreen-$version.zip"
-          if gh release view "v$version" >/dev/null 2>&1; then
-            echo "v$version is already released; nothing to do."
-            exit 0
-          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "description=$(jq -r .description manifest.json)" >> "$GITHUB_OUTPUT"
           if [ ! -f "$zip" ]; then
             echo "::error::$zip is missing: commit the packaged mod for version $version."
             exit 1
           fi
-          gh release create "v$version" "$zip" \
-            --target "$GITHUB_SHA" \
-            --title "Split Screen $version" \
-            --generate-notes
+          new=false
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already on the Releases tab."
+          else
+            gh release create "v$version" "$zip" --target "$GITHUB_SHA" --title "Split Screen $version" --generate-notes
+            new=true
+          fi
+          thunderstore=false
+          if [ "$HAS_TS_TOKEN" = "true" ] && { [ "$new" = "true" ] || [ "$FORCE_TS" = "true" ]; }; then thunderstore=true; fi
+          if [ "$HAS_TS_TOKEN" != "true" ]; then echo "::notice::No THUNDERSTORE_TOKEN secret: not uploading to Thunderstore."; fi
+          echo "thunderstore=$thunderstore" >> "$GITHUB_OUTPUT"
+      - name: Publish to Thunderstore
+        if: steps.gh.outputs.thunderstore == 'true'
+        uses: GreenTF/upload-thunderstore-package@v4.3
+        with:
+          token: ${{ secrets.THUNDERSTORE_TOKEN }}
+          community: mimesis
+          namespace: Lordfulger
+          name: SplitScreen
+          version: ${{ steps.gh.outputs.version }}
+          description: ${{ steps.gh.outputs.description }}
+          file: ${{ steps.gh.outputs.zip }}
+          categories: |
+            mods

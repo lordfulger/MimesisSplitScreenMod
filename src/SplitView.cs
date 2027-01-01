@@ -95,9 +95,21 @@ namespace SplitScreen
                 main.rect = P1Rect;
                 _p2Cam.rect = P2Rect;
                 if (Hub.s == null || Hub.s.cameraman == null || !Hub.s.cameraman.IsZoomToTargetActive) _p2Cam.fieldOfView = main.fieldOfView; // not player 1's zoom effects
-                if (own) _p2Cam.transform.SetPositionAndRotation(ctl.ViewPosition, ctl.ViewRotation);
+                if (own)
+                {
+                    Quaternion rot = ctl.ViewRotation;
+                    float left = _shakeUntil - Time.unscaledTime;
+                    if (left > 0f)
+                    {
+                        // a short jolt, as player 1 gets from their body's hit animation
+                        float k = left / ShakeSeconds, t = Time.unscaledTime * 38f;
+                        rot *= Quaternion.Euler(Mathf.Sin(t * 1.3f) * 2.2f * k, Mathf.Sin(t) * 1.6f * k, Mathf.Sin(t * 0.7f) * 2.8f * k);
+                    }
+                    _p2Cam.transform.SetPositionAndRotation(ctl.ViewPosition, rot);
+                }
                 else _p2Cam.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
                 if (!_p2Cam.enabled) _p2Cam.enabled = true;
+                if (Prefs.LightingLog || _test != 0) ApplyLightingTest(main);
                 Splitting = true;
                 _mirror = !own;
                 if (!own)
@@ -140,6 +152,60 @@ namespace SplitScreen
         }
 
         // ---- player 2's camera ------------------------------------------------
+
+        private const float ShakeSeconds = 0.35f;
+        private static float _shakeUntil;
+
+        /// <summary>Player 2 was hit: jolt their view.</summary>
+        public static void Shake() { _shakeUntil = Time.unscaledTime + ShakeSeconds; }
+
+        // ---- lighting tests (only with LightingLog on): F10 steps through them -----------------
+
+        private static int _test;
+        private static Light _testLight;
+        private static readonly string[] _tests =
+        {
+            "normal",
+            "1: player 2 without post effects",
+            "2: near light forced wide (both players)",
+            "3: a lamp on player 2's camera",
+            "4: player 2 uses player 1's light zone",
+            "5: player 2's picture drawn before player 1's",
+        };
+
+        public static void NextLightingTest()
+        {
+            _test = (_test + 1) % _tests.Length;
+            SplitScreenApi.Banner = _test == 0 ? null : "lighting test " + _tests[_test] + "   (F10: next)";
+            MelonLogger.Msg("lighting test: " + _tests[_test]);
+        }
+
+        private static void ApplyLightingTest(Camera main)
+        {
+            if (!Prefs.LightingLog && _test != 0) { _test = 0; SplitScreenApi.Banner = null; }
+            try
+            {
+                var src = main.GetUniversalAdditionalCameraData();
+                var dst = _p2Cam.GetUniversalAdditionalCameraData();
+                dst.renderPostProcessing = _test != 1 && src.renderPostProcessing;
+                ReLUSystemControlRenderFeature.DebugNearLightOverride = _test == 2;
+                Transform zone = _test == 4 ? (src.volumeTrigger != null ? src.volumeTrigger : main.transform) : _p2Cam.transform;
+                if (dst.volumeTrigger != zone) dst.volumeTrigger = zone;
+                if (_test == 5 || _depthTested) { _p2Cam.depth = _test == 5 ? main.depth + 0.1f : main.depth - 0.1f; _depthTested = _test == 5; }
+                if (_test == 3 && _testLight == null)
+                {
+                    var go = new GameObject("SplitScreen test lamp");
+                    go.transform.SetParent(_p2Cam.transform, false);
+                    _testLight = go.AddComponent<Light>();
+                    _testLight.type = LightType.Point; _testLight.range = 9f; _testLight.intensity = 1.2f; _testLight.shadows = LightShadows.None;
+                    _testLight.enabled = false;
+                }
+                if (_test != 3 && _testLight != null) { UnityEngine.Object.Destroy(_testLight.gameObject); _testLight = null; }
+            }
+            catch { }
+        }
+
+        private static bool _depthTested;
 
         private static void EnsureP2Camera(Camera main)
         {
@@ -375,6 +441,7 @@ namespace SplitScreen
             if (cam == _p2Cam || cam == _main) ApplyAmbient(cam);
             if (cam != _p2Cam || _mirror) return;
             SwapViewLights(true);
+            if (_testLight != null) _testLight.enabled = true;
             HidePossessTags(true);
             // Player 2 does not see their own body, but it still casts its shadow.
             if (_hideSaved.Length != _hideForP2.Length) _hideSaved = new ShadowCastingMode[_hideForP2.Length];
@@ -412,6 +479,7 @@ namespace SplitScreen
             }
             if (cam != _p2Cam || _mirror) return;
             SwapViewLights(false);
+            if (_testLight != null) _testLight.enabled = false;
             HidePossessTags(false);
             for (int i = 0; i < _hideForP2.Length && i < _hideSaved.Length; i++)
             {

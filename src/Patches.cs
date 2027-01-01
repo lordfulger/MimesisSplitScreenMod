@@ -472,6 +472,49 @@ namespace SplitScreen
         }
     }
 
+    // ---- baked light: the engine keeps light-probe data loaded around "the camera" and throws out
+    // what is far from it. With two cameras in different places each one evicts the other's data, so
+    // the second picture has no baked light. Rate every piece of data by the nearer of the two players.
+
+    [HarmonyPatch(typeof(UnityEngine.Rendering.ProbeReferenceVolume), nameof(UnityEngine.Rendering.ProbeReferenceVolume.UpdateCellStreaming),
+        new[] { typeof(UnityEngine.Rendering.CommandBuffer), typeof(Camera), typeof(UnityEngine.Rendering.ProbeVolumesOptions) })]
+    internal static class Patch_ProbeStreaming
+    {
+        public static bool Active;
+        public static Vector3 OtherDelta, OtherDirection;
+
+        private static void Prefix(UnityEngine.Rendering.ProbeReferenceVolume __instance, Camera camera)
+        {
+            Active = false;
+            try
+            {
+                var other = SplitView.OtherCamera(camera);
+                if (other == null) return;
+                float brick = __instance.MaxBrickSize();
+                if (brick <= 0f) return;
+                OtherDelta = (other.transform.position - camera.transform.position) / brick;
+                OtherDirection = other.transform.forward;
+                Active = true;
+            }
+            catch { }
+        }
+
+        private static void Finalizer() { Active = false; }
+    }
+
+    [HarmonyPatch(typeof(UnityEngine.Rendering.ProbeReferenceVolume), "ComputeCellStreamingScore")]
+    internal static class Patch_ProbeScore
+    {
+        private static void Postfix(UnityEngine.Rendering.ProbeReferenceVolume.Cell cell, Vector3 cameraPosition)
+        {
+            if (!Patch_ProbeStreaming.Active) return;
+            Vector3 from = cameraPosition + Patch_ProbeStreaming.OtherDelta;
+            Vector3 at = cell.desc.position;
+            float score = Vector3.Distance(from, at) * (2f - Vector3.Dot(Patch_ProbeStreaming.OtherDirection, (at - from).normalized));
+            if (score < cell.streamingInfo.streamingScore) cell.streamingInfo.streamingScore = score;
+        }
+    }
+
     // ---- being hit: the flash, the shake and the follow-up effects are for "the local player" ----
 
     [HarmonyPatch(typeof(ProtoActor), nameof(ProtoActor.PlaySkillHitEffect))]

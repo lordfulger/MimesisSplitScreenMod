@@ -109,6 +109,7 @@ namespace SplitScreen
                 }
                 else _p2Cam.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
                 if (!_p2Cam.enabled) _p2Cam.enabled = true;
+                try { ReportProbes(); } catch (Exception e) { _probeReportAt = float.MaxValue; MelonLogger.Msg("baked light: could not be read (" + e.Message + ")"); }
                 if (Prefs.LightingLog || _test != 0) ApplyLightingTest(main);
                 Splitting = true;
                 _mirror = !own;
@@ -206,6 +207,46 @@ namespace SplitScreen
         }
 
         private static bool _depthTested;
+
+        /// <summary>The other player's camera, when the given one is one of the two.</summary>
+        public static Camera OtherCamera(Camera cam)
+        {
+            if (!Splitting || _p2Cam == null || _main == null || cam == null) return null;
+            return cam == _p2Cam ? _main : cam == _main ? _p2Cam : null;
+        }
+
+        // ---- baked light (the engine's light probes) -------------------------------------------
+
+        private static float _probeReportAt;
+        private static string _probeReported;
+
+        /// <summary>What baked lighting the scene uses and how much of it is loaded right now.</summary>
+        private static string ProbeState()
+        {
+            try
+            {
+                string maps = "lightmaps " + LightmapSettings.lightmaps.Length;
+                var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                string system = urp != null ? urp.lightProbeSystem.ToString() : "?";
+                var apv = ProbeReferenceVolume.instance;
+                if (apv == null || !apv.isInitialized) return $"light probe system {system}, probe volumes not running, {maps}";
+                return $"light probe system {system}, probe volumes running (scene data {(apv.m_CurrentBakingSet != null ? "yes" : "none")}), " +
+                       $"cells loaded {apv.m_LoadedCells.size} / waiting {apv.m_ToBeLoadedCells.size} / total {apv.cells.Count}, " +
+                       $"streaming gpu {apv.m_SupportGPUStreaming} disk {apv.m_SupportDiskStreaming}, budget {apv.m_MemoryBudget}, per frame {apv.numberOfCellsLoadedPerFrame}, {maps}";
+            }
+            catch (Exception e) { return "could not read the baked light state: " + e.Message; }
+        }
+
+        /// <summary>One log line whenever the baked light state changes (checked every few seconds).</summary>
+        private static void ReportProbes()
+        {
+            if (Time.unscaledTime < _probeReportAt) return;
+            _probeReportAt = Time.unscaledTime + 5f;
+            string now = ProbeState();
+            if (now == _probeReported) return;
+            _probeReported = now;
+            MelonLogger.Msg("baked light: " + now);
+        }
 
         private static void EnsureP2Camera(Camera main)
         {

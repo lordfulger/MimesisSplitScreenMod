@@ -27,7 +27,8 @@
     <Reference Include="$(GameManaged)/Assembly-CSharp.dll" Publicize="true" Private="false" />
     <Reference Include="$(GameManaged)/DissonanceVoip.dll" Publicize="true" Private="false" />
     <Reference Include="$(GameManaged)/DissonanceVoip.FishNet.dll" Publicize="true" Private="false" />
-    <Reference Include="$(GameManaged)/*.dll" Exclude="$(GameManaged)/Assembly-CSharp.dll;$(GameManaged)/DissonanceVoip.dll;$(GameManaged)/DissonanceVoip.FishNet.dll" Private="false" />
+    <Reference Include="$(GameManaged)/Unity.RenderPipelines.Core.Runtime.dll" Publicize="true" Private="false" />
+    <Reference Include="$(GameManaged)/*.dll" Exclude="$(GameManaged)/Assembly-CSharp.dll;$(GameManaged)/DissonanceVoip.dll;$(GameManaged)/DissonanceVoip.FishNet.dll;$(GameManaged)/Unity.RenderPipelines.Core.Runtime.dll" Private="false" />
     <Reference Include="$(MelonDir)/MelonLoader.dll" Private="false" />
     <Reference Include="$(MelonDir)/0Harmony.dll" Private="false" />
   </ItemGroup>

@@ -52,6 +52,7 @@ namespace SplitScreen
                 if (SplitView.Splitting)
                 {
                     Color fade = SplitView.ScreenFade;
+                    if (CutsceneWatch.Alpha > fade.a) fade = new Color(0f, 0f, 0f, CutsceneWatch.Alpha);
                     if (fade.a > 0.01f) Box(SplitView.P2GuiRect, fade);
                 }
                 if (SplitView.Splitting) P2Menu.Draw(SplitView.P2GuiRect);

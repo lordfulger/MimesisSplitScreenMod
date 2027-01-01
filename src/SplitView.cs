@@ -82,6 +82,7 @@ namespace SplitScreen
                 try
                 {
                     var ui = Hub.s != null ? Hub.s.uiman : null;
+                    if (CutsceneWatch.VideoPlaying) return true;
                     if (ui == null) return false;
                     if (ui.ui_sceneloading != null && ui.ui_sceneloading.gameObject.activeInHierarchy) return true;
                     // full-screen videos (being thrown out of the tram, ...)

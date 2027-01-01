@@ -15,7 +15,7 @@ namespace SplitScreen
         }
 
         private bool _panelsHooked;
-        public const string Version = "0.8.18";
+        public const string Version = "0.8.19";
 
         public override void OnUpdate()
         {
@@ -36,6 +36,7 @@ namespace SplitScreen
         {
             if (!Prefs.Enabled) return;
             P2Manager.LateUpdate();
+            CutsceneWatch.Tick();
             SplitView.LateUpdate();
             P2Sound.LateUpdate();
             TweaksCompat.Tick();

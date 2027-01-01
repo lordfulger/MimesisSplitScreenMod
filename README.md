@@ -97,6 +97,11 @@ dotnet build SplitScreen.csproj -c Release \
 
 The join handshake follows the approach of DooDesch's MIT-licensed FakePlayers mod.
 
+## Other mods
+
+- **MimesisTweaks** switches off lamps far from player 1 ("Disable distant lamps"). This mod keeps the
+  lamps around player 2 on while you play split screen, so both can be used together.
+
 ## Player 2's microphone
 
 - One microphone: it is player 1's. Player 2 has no voice of their own (they still hear everything).

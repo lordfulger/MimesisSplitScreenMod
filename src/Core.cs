@@ -15,7 +15,7 @@ namespace SplitScreen
         }
 
         private bool _panelsHooked;
-        public const string Version = "0.8.11";
+        public const string Version = "0.8.12";
 
         public override void OnUpdate()
         {
@@ -38,6 +38,7 @@ namespace SplitScreen
             P2Manager.LateUpdate();
             SplitView.LateUpdate();
             P2Sound.LateUpdate();
+            TweaksCompat.Tick();
             try { P2Voice.Tick(); } catch { }
             try { VoiceHost.Tick(); } catch { }
             KeepMouseOnPlayer1();

@@ -8,7 +8,7 @@ using Steamworks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(SplitScreenLooks.Looks), "SplitScreenLooks", "0.8.12", "Lordfulger")]
+[assembly: MelonInfo(typeof(SplitScreenLooks.Looks), "SplitScreenLooks", "0.8.13", "Lordfulger")]
 [assembly: MelonGame("ReLUGames", "MIMESIS")]
 [assembly: MelonAdditionalDependencies("SplitScreen", "MimesisColorCustomization")]
 
@@ -87,7 +87,7 @@ namespace SplitScreenLooks
                 {
                     if (pad.buttonEast.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame) _mod.ToggleLook();
                 }
-                else if (pad.dpad.up.wasPressedThisFrame && !panel.IsOpen)
+                else if (pad.dpad.up.wasPressedThisFrame && !panel.IsOpen && !SplitScreenApi.Player2MenuOpen)
                 {
                     _editing = true;
                     _openedFrame = Time.frameCount;

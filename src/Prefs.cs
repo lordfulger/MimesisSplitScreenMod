@@ -66,6 +66,11 @@ namespace SplitScreen
             try { return kb[key].wasPressedThisFrame; } catch { return false; }
         }
 
+        public static void SetLookSpeedX(float v) { _lookX.Value = Mathf.Clamp(Mathf.Round(v / 5f) * 5f, 10f, 720f); }
+        public static void SetLookSpeedY(float v) { _lookY.Value = Mathf.Clamp(Mathf.Round(v / 5f) * 5f, 10f, 720f); }
+        public static void SetInvertY(bool v) { _invertY.Value = v; }
+        public static void SetDeadzone(float v) { _deadzone.Value = Mathf.Clamp(Mathf.Round(v * 100f) / 100f, 0f, 0.9f); }
+
         public static void Save()
         {
             try { _cat.SaveToFile(false); } catch { }

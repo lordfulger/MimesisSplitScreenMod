@@ -15,6 +15,9 @@ namespace SplitScreen
         /// <summary>While true, player 2's controller does not move or act for their character (a menu is using it).</summary>
         public static bool BlockPlayer2Input { get => P2Input.Blocked; set => P2Input.Blocked = value; }
 
+        /// <summary>True while player 2's own pause menu (Start) is open on their controller.</summary>
+        public static bool Player2MenuOpen => P2Menu.Open;
+
         /// <summary>Player 2's part of the screen in GUI pixels (origin top-left); the whole screen when not split.</summary>
         public static UnityEngine.Rect Player2ScreenRect => SplitView.Splitting ? SplitView.P2GuiRect : new UnityEngine.Rect(0f, 0f, UnityEngine.Screen.width, UnityEngine.Screen.height);
 

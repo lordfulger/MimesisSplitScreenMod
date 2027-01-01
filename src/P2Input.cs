@@ -85,14 +85,14 @@ namespace SplitScreen
         /// <summary>Set while player 2's controller is busy with a menu, so their character stands still.</summary>
         public static bool Blocked;
 
-        public static Vector2 Move { get { var p = Pad; return p == null || Blocked ? Vector2.zero : Dead(p.leftStick.ReadValue()); } }
-        public static Vector2 Look { get { var p = Pad; return p == null || Blocked ? Vector2.zero : Dead(p.rightStick.ReadValue()); } }
+        public static Vector2 Move { get { var p = Pad; return p == null || Blocked || P2Menu.Open ? Vector2.zero : Dead(p.leftStick.ReadValue()); } }
+        public static Vector2 Look { get { var p = Pad; return p == null || Blocked || P2Menu.Open ? Vector2.zero : Dead(p.rightStick.ReadValue()); } }
 
         /// <summary>The controller button that stands in for a game action, or null if player 2 has none.</summary>
         public static ButtonControl Button(PadAction action)
         {
             var p = Pad;
-            if (p == null || Blocked) return null;
+            if (p == null || Blocked || P2Menu.Open) return null;
             switch (action)
             {
                 case PadAction.Jump: return p.buttonSouth;

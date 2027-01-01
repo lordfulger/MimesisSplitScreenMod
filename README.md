@@ -31,6 +31,7 @@ Joining mid-dungeon can be refused by the host ("joining is locked"); add player
 | Y | Reload |
 | LB / RB | Previous / next item (next player while dead) |
 | Click left stick | Sprint on/off |
+| Start | Player 2's menu: look speed, invert, deadzone, controls, leave |
 | Hold Back + Start | Leave |
 
 | Keyboard | |

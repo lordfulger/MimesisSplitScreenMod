@@ -438,6 +438,7 @@ namespace SplitScreen
             var actions = _emoteActions;
             if (actions == null || actions.Count == 0) return;
 
+            if (P2Menu.Open) return; // the D-pad is driving their menu
             int pick = -1;
             if (P2GameHud.HasWheel)
             {

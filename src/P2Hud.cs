@@ -49,6 +49,7 @@ namespace SplitScreen
             try { DrawSplit(); }
             finally
             {
+                if (SplitView.Splitting) P2Menu.Draw(SplitView.P2GuiRect);
                 // Short notices (join failures etc.) go across the top of the whole screen.
                 if (P2Manager.Message != null && Time.realtimeSinceStartup < P2Manager.MessageUntil)
                     Shadowed(new Rect(0f, 26f, Screen.width, 30f), P2Manager.Message, _center, Color.white);
@@ -187,7 +188,7 @@ namespace SplitScreen
             // Each player's controls on their own part of the screen.
             Rect p1 = SplitView.P1GuiRect, p2 = SplitView.P2GuiRect;
             Strip(new Rect(p1.x, p1.y, p1.width, 22f), tag + $"{Prefs.JoinKey} remove player 2   ·   {Prefs.LayoutKey} layout");
-            string own = "Hold Back + Start: leave";
+            string own = "Start: menu   ·   Hold Back + Start: leave";
             if (!string.IsNullOrEmpty(SplitScreenApi.ExtraKeyHint)) own += "   ·   " + SplitScreenApi.ExtraKeyHint;
             Strip(new Rect(p2.x, p2.y, p2.width, 22f), own);
             Strip(new Rect(p2.x, p2.y + 22f, p2.width, 22f), "L stick move · R stick look · A jump · X use · B drop · Y reload · RT / LT use item · LB / RB items · L stick click sprint · hold D-pad Down + R stick emote");

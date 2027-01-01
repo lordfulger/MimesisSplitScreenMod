@@ -123,6 +123,7 @@ namespace SplitScreen
             var session = Session;
             Session = null;
             P2Voice.Stop();
+            P2Menu.Close();
             try { if (Controller != null) Controller.Unbind(); } catch { }
             Controller = null;
             if (session != null)
@@ -193,6 +194,7 @@ namespace SplitScreen
             if (Session.ActorID != 0 && Hub.Main != null) body = Hub.Main.GetActorByActorID(Session.ActorID);
             if (body != Controller.Actor) Controller.Bind(body);
 
+            try { P2Menu.Update(); } catch { }
             try { Controller.Tick(); }
             catch (Exception e) { MelonLogger.Error($"controller error: {e}"); }
         }

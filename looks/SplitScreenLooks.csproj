@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Build after SplitScreen, adding -p:SplitScreenDll=<path to SplitScreen.dll>. Otherwise: dotnet build -c Release -p:GameManaged="<MIMESIS>/MIMESIS_Data/Managed" -p:MelonDir="<MIMESIS>/MelonLoader/net35" -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SplitScreenLooks</AssemblyName>
+    <RootNamespace>SplitScreenLooks</RootNamespace>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoStdLib>true</NoStdLib>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0436;CS1701;CS1702;CS0618</NoWarn>
+    <GameManaged Condition="'$(GameManaged)'==''">../lib/Managed</GameManaged>
+    <MelonDir Condition="'$(MelonDir)'==''">../lib/MelonLoader</MelonDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.2" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(GameManaged)/Assembly-CSharp.dll" Publicize="true" Private="false" />
+    <Reference Include="$(GameManaged)/*.dll" Exclude="$(GameManaged)/Assembly-CSharp.dll" Private="false" />
+    <Reference Include="../lib/MimesisColorCustomization.dll" Publicize="true" Private="false" />
+    <Reference Include="$(SplitScreenDll)" Private="false" />
+    <Reference Include="$(MelonDir)/MelonLoader.dll" Private="false" />
+    <Reference Include="$(MelonDir)/0Harmony.dll" Private="false" />
+  </ItemGroup>
+</Project>

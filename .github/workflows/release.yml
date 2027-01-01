@@ -1,0 +1,37 @@
+name: Release
+
+# Publishes the packaged mod in release/ to the Releases tab whenever manifest.json carries a
+# version that has no release yet. The game's own files are not in this repository, so the zip is
+# built beforehand and committed; this workflow only publishes it.
+on:
+  push:
+    branches: [main, claude/split-screen-source]
+    paths: [manifest.json, 'release/**', .github/workflows/release.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -r .version_number manifest.json)
+          zip="release/Lordfulger-SplitScreen-$version.zip"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released; nothing to do."
+            exit 0
+          fi
+          if [ ! -f "$zip" ]; then
+            echo "::error::$zip is missing: commit the packaged mod for version $version."
+            exit 1
+          fi
+          gh release create "v$version" "$zip" \
+            --target "$GITHUB_SHA" \
+            --title "Split Screen $version" \
+            --generate-notes

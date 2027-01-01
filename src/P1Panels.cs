@@ -52,7 +52,18 @@ namespace SplitScreen
             }
         }
 
-        private static bool Mine => SplitView.Splitting && !P2Input.Blocked; // blocked = player 2 has the window
+        private static bool Mine(object window) { return SplitView.Splitting && !ReferenceEquals(window, SplitScreenApi.Player2Window); }
+
+        /// <summary>The window's kind; windows are usually subclasses of the canvas type that was hooked.</summary>
+        private static bool Find(object window, out Kind k)
+        {
+            k = null;
+            if (window == null) return false;
+            Type first = window.GetType();
+            for (Type t = first; t != null; t = t.BaseType)
+                if (_kinds.TryGetValue(t, out k)) { if (t != first) _kinds[first] = k; return true; }
+            return false;
+        }
 
         /// <summary>The windows are about 840 x 960 units at most; shrink to fit.</summary>
         private static float Scale(Rect half)
@@ -63,7 +74,7 @@ namespace SplitScreen
 
         private static bool Draw(object __instance, Delegate panel)
         {
-            if (!Mine || __instance == null || panel == null || !_kinds.TryGetValue(__instance.GetType(), out var k)) return true;
+            if (panel == null || !Mine(__instance) || !Find(__instance, out var k)) return true;
             if (Event.current.type != EventType.Repaint) return false;
             Rect half = SplitView.P1GuiRect;
             float s = Scale(half);
@@ -92,7 +103,7 @@ namespace SplitScreen
         {
             try
             {
-                if (!Mine || __instance == null || !_kinds.TryGetValue(__instance.GetType(), out var k)) return;
+                if (!Mine(__instance) || !Find(__instance, out var k)) return;
                 Mouse mouse = Mouse.current;
                 if (mouse == null) return;
                 Rect half = SplitView.P1GuiRect;

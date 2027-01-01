@@ -8,7 +8,7 @@ using Steamworks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-[assembly: MelonInfo(typeof(SplitScreenLooks.Looks), "SplitScreenLooks", "0.8.13", "Lordfulger")]
+[assembly: MelonInfo(typeof(SplitScreenLooks.Looks), "SplitScreenLooks", "0.8.14", "Lordfulger")]
 [assembly: MelonGame("ReLUGames", "MIMESIS")]
 [assembly: MelonAdditionalDependencies("SplitScreen", "MimesisColorCustomization")]
 
@@ -27,6 +27,9 @@ namespace SplitScreenLooks
         private static float _scrollAt;
 
         private static ModMain _mod;
+        /// <summary>Player 2's own copy of the look window, so player 1's (F8) stays player 1's.</summary>
+        private static PanelHost _p2Panel;
+        private static string _setsSeen;
         private static Look _p2Look = Look.Original;
         private static bool _editing, _dirty;
         private static string _sent;
@@ -54,17 +57,10 @@ namespace SplitScreenLooks
             _p2Look = LookCodec.Decode(_lookPref.Value);
             HarmonyInstance.Patch(AccessTools.Method(typeof(LobbySync), nameof(LobbySync.Refresh), new[] { typeof(Steamworks.CSteamID), typeof(ulong), typeof(Look), typeof(bool) }),
                 postfix: new HarmonyMethod(typeof(Looks), nameof(AfterRefresh)));
-            HarmonyInstance.Patch(AccessTools.Method(typeof(PanelHost), nameof(PanelHost.Draw), new[] { typeof(Look), typeof(string) }),
-                prefix: new HarmonyMethod(typeof(Looks), nameof(BeforeDraw)),
-                postfix: new HarmonyMethod(typeof(Looks), nameof(AfterDraw)));
-            HarmonyInstance.Patch(AccessTools.Method(typeof(PanelHost), nameof(PanelHost.LateUpdate), new[] { typeof(Look) }),
-                prefix: new HarmonyMethod(typeof(Looks), nameof(BeforePreview)));
+            _p2Panel = new PanelHost();
+            SplitScreenApi.Player2Window = _p2Panel;
             HarmonyInstance.Patch(AccessTools.Method(typeof(PanelCanvas), nameof(PanelCanvas.Draw), new[] { typeof(Action<PanelInput>) }),
                 prefix: new HarmonyMethod(typeof(Looks), nameof(DrawInHalf)));
-            HarmonyInstance.Patch(AccessTools.Method(typeof(PanelCanvas), nameof(PanelCanvas.KeepCursorFree), Type.EmptyTypes),
-                prefix: new HarmonyMethod(typeof(Looks), nameof(LeaveMouseAlone)));
-            HarmonyInstance.Patch(AccessTools.Method(typeof(PanelCanvas), nameof(PanelCanvas.ReadInput), Type.EmptyTypes),
-                prefix: new HarmonyMethod(typeof(Looks), nameof(ReadPad)));
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering += BeginCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += EndCamera;
             LoggerInstance.Msg("Player 2 opens their look with D-pad Up on their controller.");
@@ -73,35 +69,37 @@ namespace SplitScreenLooks
 
         public override void OnUpdate()
         {
-            if (_mod == null) return;
+            if (_mod == null || _p2Panel == null) return;
             try
             {
-                var panel = _mod._panel;
+                var panel = _p2Panel;
                 Gamepad pad = SplitScreenApi.Player2Gamepad;
                 if (pad == null)
                 {
-                    // Player 2 is not in (any more): nobody else may edit their look.
-                    if (_editing && panel.IsOpen) _mod.ToggleLook();
+                    if (panel.IsOpen) ClosePanel(); // player 2 is not in (any more)
                 }
-                else if (_editing)
+                else if (panel.IsOpen)
                 {
-                    if (pad.buttonEast.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame) _mod.ToggleLook();
+                    bool close = ModMain.InRound || panel._panel.TakeCloseRequest();
+                    if (Time.frameCount > _openedFrame && (pad.buttonEast.wasPressedThisFrame || pad.dpad.up.wasPressedThisFrame)) close = true;
+                    if (close) ClosePanel(); else ReadPad(panel);
                 }
-                else if (pad.dpad.up.wasPressedThisFrame && !panel.IsOpen && !SplitScreenApi.Player2MenuOpen)
+                else if (pad.dpad.up.wasPressedThisFrame && !SplitScreenApi.Player2MenuOpen)
                 {
-                    _editing = true;
-                    _openedFrame = Time.frameCount;
-                    Rect half = SplitScreenApi.Player2ScreenRect;
-                    float s0 = PanelScale(half);
-                    _cursor = new Vector2(half.width, half.height) * 0.5f / s0;
-                    var lockState = Cursor.lockState;
-                    bool visible = Cursor.visible;
-                    _mod.ToggleLook(); // shows its own notice if looks are locked mid-round
-                    // Player 1 keeps playing: give their mouse back to the game.
-                    Cursor.lockState = lockState;
-                    Cursor.visible = visible;
+                    if (ModMain.InRound) _mod._panel.Notify("You can change your look between rounds.");
+                    else
+                    {
+                        _openedFrame = Time.frameCount;
+                        Rect half = SplitScreenApi.Player2ScreenRect;
+                        float s0 = PanelScale(half);
+                        _cursor = new Vector2(half.width, half.height) * 0.5f / s0;
+                        panel._input = default(PanelInput);
+                        _setsSeen = _mod._setsPref.Value;
+                        panel.Sets.Load(_setsSeen);
+                        panel.IsOpen = true;
+                    }
                 }
-                if (_editing && !panel.IsOpen && Time.frameCount > _openedFrame) _editing = false;
+                _editing = panel.IsOpen;
 
                 SplitScreenApi.BlockPlayer2Input = _editing;
                 if (_editing) SplitScreenApi.Banner = Banner;
@@ -117,17 +115,30 @@ namespace SplitScreenLooks
             catch (Exception e)
             {
                 LoggerInstance.Warning($"look editing stopped: {e.Message}");
+                try { if (_p2Panel != null && _p2Panel.IsOpen) ClosePanel(); } catch { }
                 _editing = false;
+                SplitScreenApi.BlockPlayer2Input = false;
                 _mod = null;
             }
         }
 
-        /// <summary>While player 2's look is open, the panel listens to player 2's controller and nothing else.</summary>
-        private static bool ReadPad(PanelCanvas __instance)
+        private static void ClosePanel()
         {
-            if (!_editing) return true;
+            _p2Panel.IsOpen = false;
+            try { _p2Panel._preview.Close(); } catch { }
+        }
+
+        public override void OnLateUpdate()
+        {
+            if (_mod == null || _p2Panel == null || !_p2Panel.IsOpen) return;
+            try { _p2Panel._preview.Update(_p2Look, _p2Panel._panel.Turn, _p2Panel._panel.Zoom); } catch { }
+        }
+
+        /// <summary>While player 2's look is open, the panel listens to player 2's controller and nothing else.</summary>
+        private static void ReadPad(PanelCanvas __instance)
+        {
             Gamepad pad = SplitScreenApi.Player2Gamepad;
-            if (pad == null) return false;
+            if (pad == null) return;
             Rect half = SplitScreenApi.Player2ScreenRect;
             float scale = PanelScale(half);
             Vector2 stick = pad.leftStick.ReadValue();
@@ -157,7 +168,7 @@ namespace SplitScreenLooks
                         else if (key == "SPACE") __instance._input.Typed += " ";
                         else if (key != null) __instance._input.Typed += _shift ? key.ToUpperInvariant() : key;
                     }
-                    return false; // the press was for the keyboard, not for what is under it
+                    return; // the press was for the keyboard, not for what is under it
                 }
             }
             __instance._input.Pressed |= pad.buttonSouth.wasPressedThisFrame;
@@ -168,7 +179,6 @@ namespace SplitScreenLooks
                 _scrollAt = Time.unscaledTime + 0.12f;
                 __instance._input.Scroll += Mathf.Sign(scroll);
             }
-            return false; // skip the mouse and keyboard
         }
 
         // ---- on-screen keyboard for player 2 -----------------------------------------
@@ -183,7 +193,7 @@ namespace SplitScreenLooks
         {
             get
             {
-                try { return _editing && _mod != null && _mod._panel._panel._ui._focus != null; }
+                try { return _editing && _p2Panel != null && _p2Panel._panel._ui._focus != null; }
                 catch { return false; }
             }
         }
@@ -345,7 +355,7 @@ namespace SplitScreenLooks
         /// <summary>While player 2's look is open, draw the panel inside player 2's part of the screen only.</summary>
         private static bool DrawInHalf(PanelCanvas __instance, Action<PanelInput> panel)
         {
-            if (!_editing) return true;
+            if (__instance != _p2Panel || _p2Panel == null) return true;
             if (Event.current.type != EventType.Repaint) return false;
             Rect half = SplitScreenApi.Player2ScreenRect;
             float s = PanelScale(half);
@@ -367,12 +377,26 @@ namespace SplitScreenLooks
             return false;
         }
 
-        /// <summary>The panel normally frees the mouse pointer; not while it is player 2's, so player 1 can keep playing.</summary>
-        private static bool LeaveMouseAlone() { return !_editing; }
-
         public override void OnGUI()
         {
-            if (!_editing || _mod == null || Event.current.type != EventType.Repaint) return;
+            if (_mod == null || _p2Panel == null || !_p2Panel.IsOpen) return;
+            try
+            {
+                // sets are shared with player 1's window
+                string saved = _mod._setsPref.Value;
+                if (saved != _setsSeen) { _setsSeen = saved; _p2Panel.Sets.Load(saved); }
+                Look picked = _p2Panel.Draw(_p2Look, "B");
+                if (_p2Panel.TakeSetsChanged())
+                {
+                    _setsSeen = _p2Panel.Sets.Encode();
+                    _mod._setsPref.Value = _setsSeen;
+                    _mod._prefs.SaveToFile(false);
+                    _mod._panel.Sets.Load(_setsSeen);
+                }
+                if (picked != _p2Look) { _p2Look = picked; _dirty = true; }
+            }
+            catch (Exception e) { MelonLogger.Warning("drawing player 2's look failed: " + e.Message); ClosePanel(); return; }
+            if (Event.current.type != EventType.Repaint) return;
             Rect half = SplitScreenApi.Player2ScreenRect;
             float scale = PanelScale(half);
             float x = half.x + _cursor.x * scale, y = half.y + _cursor.y * scale;
@@ -385,26 +409,6 @@ namespace SplitScreenLooks
             GUI.DrawTexture(new Rect(x - 5f, y - 5f, 10f, 10f), Texture2D.whiteTexture);
             GUI.color = Color.white;
             GUI.depth = depth;
-        }
-
-        // ---- the panel edits player 2's look instead of player 1's ----------------
-
-        private static void BeforeDraw(ref Look look, out Look __state)
-        {
-            __state = look;
-            if (_editing) look = _p2Look;
-        }
-
-        private static void AfterDraw(ref Look __result, Look __state)
-        {
-            if (!_editing) return;
-            if (__result != _p2Look) { _p2Look = __result; _dirty = true; }
-            __result = __state; // player 1's look is untouched
-        }
-
-        private static void BeforePreview(ref Look look)
-        {
-            if (_editing) look = _p2Look;
         }
 
         // ---- sharing: second players ride on their first player's lobby entry -------

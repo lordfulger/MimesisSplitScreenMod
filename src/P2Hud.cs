@@ -49,6 +49,11 @@ namespace SplitScreen
             try { DrawSplit(); }
             finally
             {
+                if (SplitView.Splitting)
+                {
+                    Color fade = SplitView.ScreenFade;
+                    if (fade.a > 0.01f) Box(SplitView.P2GuiRect, fade);
+                }
                 if (SplitView.Splitting) P2Menu.Draw(SplitView.P2GuiRect);
                 // Short notices (join failures etc.) go across the top of the whole screen.
                 if (P2Manager.Message != null && Time.realtimeSinceStartup < P2Manager.MessageUntil)

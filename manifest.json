@@ -2,7 +2,7 @@
   "name": "SplitScreen",
   "author": "Lordfulger",
   "author_name": "Lordfulger",
-  "version_number": "0.8.14",
+  "version_number": "0.8.15",
   "website_url": "https://github.com/lordfulger/MimesisSplitScreenMod",
   "description": "Two players on one PC and one copy of the game, each on their own half of the screen. Works hosting or joining online. Bugs and feedback: github.com/lordfulger/MimesisSplitScreenMod",
   "dependencies": [

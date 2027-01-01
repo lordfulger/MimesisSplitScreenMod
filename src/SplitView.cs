@@ -71,6 +71,35 @@ namespace SplitScreen
             }
         }
 
+        /// <summary>True while the game's loading screen is showing.</summary>
+        public static bool LoadingScreenUp
+        {
+            get
+            {
+                try
+                {
+                    var ui = Hub.s != null ? Hub.s.uiman : null;
+                    return ui != null && ui.ui_sceneloading != null && ui.ui_sceneloading.gameObject.activeInHierarchy;
+                }
+                catch { return false; }
+            }
+        }
+
+        /// <summary>The colour of the game's fade to black, with alpha 0 when there is none; it is shown on player 2's half too.</summary>
+        public static Color ScreenFade
+        {
+            get
+            {
+                try
+                {
+                    var ui = Hub.s != null ? Hub.s.uiman : null;
+                    var img = ui != null ? ui.fadeInImage : null;
+                    return img != null && img.gameObject.activeInHierarchy ? img.color : Color.clear;
+                }
+                catch { return Color.clear; }
+            }
+        }
+
         public static void LateUpdate()
         {
             var ctl = P2Manager.Controller;
@@ -79,6 +108,8 @@ namespace SplitScreen
             bool want = P2Manager.Active;
             bool own = ctl != null && ctl.HasView;
             Camera main = want ? Camera.main : null;
+            // The game's loading screen is for both players: let it cover the whole screen.
+            if (want && LoadingScreenUp) main = null;
             if (!want || main == null)
             {
                 if (Splitting) Restore();

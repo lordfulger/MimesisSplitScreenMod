@@ -3,9 +3,9 @@
 Two players on one PC, one copy of the game, each on their own half of the screen. Use keyboard and
 mouse plus one controller, or two controllers. Friends can still join online as usual.
 
-**Status: first build, not yet run in the game.** It compiles against MIMESIS's real code and every
-hook into the game resolves, but nobody has played it yet. Expect rough edges; the MelonLoader log
-(`MelonLoader/Latest.log`) will say what went wrong — lines start with `[SplitScreen]`.
+**Bug reports and feedback:** https://github.com/lordfulger/MimesisSplitScreenMod/issues — open an issue
+there and, if you can, attach `MelonLoader/Latest.log` (the mod's lines start with `[SplitScreen]`).
+The source is in the same repository.
 
 ## Install
 

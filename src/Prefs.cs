@@ -49,7 +49,7 @@ namespace SplitScreen
             _lookY = _cat.CreateEntry("LookSpeedY", 110f, description: "Player 2 look up/down speed, degrees per second at full stick.");
             _invertY = _cat.CreateEntry("InvertY", false, description: "Invert player 2's look up/down.");
             _deadzone = _cat.CreateEntry("StickDeadzone", 0.18f, description: "Stick deadzone for player 2.");
-            _hideOwnBody = _cat.CreateEntry("HideOwnBody", false, description: "Hide player 2's whole body in their own view (otherwise only the head is hidden).");
+            _hideOwnBody = _cat.CreateEntry("HidePlayer2Body", false, description: "Hide player 2's whole body in their own view (otherwise only the head is hidden).");
             _startJoins = _cat.CreateEntry("ControllerStartJoins", true, description: "Pressing Start on a controller that player 1 is not using adds player 2 on it.");
             _showAllRooms = _cat.CreateEntry("DrawWholeDungeon", false, description: "Draw and light the entire dungeon while player 2 is in, instead of only the rooms around each player. Much slower; only for troubleshooting.");
             _showKeys = _cat.CreateEntry("ShowKeys", true, description: "Show the mod's keys along the top of the screen between matches.");

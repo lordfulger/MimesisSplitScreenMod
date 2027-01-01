@@ -15,7 +15,7 @@ namespace SplitScreen
         }
 
         private bool _panelsHooked;
-        public const string Version = "0.8.10";
+        public const string Version = "0.8.11";
 
         public override void OnUpdate()
         {

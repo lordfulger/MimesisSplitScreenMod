@@ -116,6 +116,7 @@ namespace SplitScreen
                 if (!own)
                 {
                     _bodyOwner = null; _bodyHeld = null;
+                    DropOwnBody();
                     _hideForP2 = Array.Empty<Renderer>();
                     UpdateHud(main);
                     P2GameHud.Update(_p2Cam, null, null, null);
@@ -147,6 +148,7 @@ namespace SplitScreen
             ReleaseAreas();
             ReleaseRoomCulling();
             _bodyOwner = null;
+            DropOwnBody();
             _hideForP2 = Array.Empty<Renderer>();
             _p1Cached = null;
             _p1Head = null;
@@ -302,6 +304,101 @@ namespace SplitScreen
             RenderPipelineManager.endCameraRendering += OnEndCamera;
         }
 
+        private static string _bodyReported;
+        private static SkinnedMeshRenderer _ownBody, _ownBodySource;
+        private static int _ownBodySync;
+
+        private static void DropOwnBody()
+        {
+            if (_ownBody != null) UnityEngine.Object.Destroy(_ownBody.gameObject);
+            _ownBody = null; _ownBodySource = null;
+        }
+
+        /// <summary>
+        /// Player 1's own character is a special model with the head left off. Everyone else, player 2
+        /// included, gets the ordinary one. Put that headless mesh on player 2's skeleton, drawn only
+        /// for player 2's camera. Returns null on success, else the reason it could not be done.
+        /// </summary>
+        private static string BuildOwnBody(ProtoActor body, Transform heldItem)
+        {
+            try
+            {
+                var p1 = Hub.Main != null ? Hub.Main.GetMyAvatar() : null;
+                if (p1 == null || p1.puppet == null) return "player 1's character is not there to take the headless body from";
+                var sw = p1.puppet.GetComponentInChildren<PuppetPersonViewModeSwitcher>(true);
+                var src = sw != null ? sw.headlessRenderer : null;
+                if (src == null || src.sharedMesh == null) return "player 1's character has no headless body";
+
+                SkinnedMeshRenderer target = null;
+                foreach (var r in body.puppet.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    if (r == null || r.sharedMesh == null || (heldItem != null && r.transform.IsChildOf(heldItem))) continue;
+                    if (r.sharedMesh.name == "Body") { target = r; break; }
+                    if (target == null || r.bones.Length > target.bones.Length) target = r;
+                }
+                if (target == null) return "no body found on this character";
+
+                var byName = new Dictionary<string, Transform>();
+                foreach (var t in body.puppet.GetComponentsInChildren<Transform>(true))
+                    if (!byName.ContainsKey(t.name)) byName[t.name] = t;
+                var srcBones = src.bones;
+                var bones = new Transform[srcBones.Length];
+                for (int i = 0; i < srcBones.Length; i++)
+                {
+                    if (srcBones[i] == null) continue;
+                    if (!byName.TryGetValue(srcBones[i].name, out bones[i])) return "bone '" + srcBones[i].name + "' is missing on this character";
+                }
+
+                var go = new GameObject("SplitScreen own body");
+                go.layer = target.gameObject.layer;
+                go.transform.SetParent(target.transform.parent, false);
+                var smr = go.AddComponent<SkinnedMeshRenderer>();
+                smr.sharedMesh = src.sharedMesh;
+                smr.bones = bones;
+                Transform root = null;
+                if (src.rootBone != null) byName.TryGetValue(src.rootBone.name, out root);
+                smr.rootBone = root != null ? root : target.rootBone;
+                smr.localBounds = src.localBounds;
+                smr.updateWhenOffscreen = true;
+                smr.shadowCastingMode = ShadowCastingMode.Off; // the real body casts the shadow
+                smr.renderingLayerMask = target.renderingLayerMask;
+                smr.forceRenderingOff = true;                   // switched on only while player 2's camera draws
+                _ownBody = smr; _ownBodySource = target; _ownBodySync = 0;
+                SyncOwnBody();
+                return null;
+            }
+            catch (Exception e) { DropOwnBody(); return e.Message; }
+        }
+
+        /// <summary>Keeps the stand-in body in player 2's colours (their look can change at any time).</summary>
+        private static void SyncOwnBody()
+        {
+            if (_ownBody == null) return;
+            if (_ownBodySource == null) { DropOwnBody(); _bodyOwner = null; return; }
+            if (--_ownBodySync > 0) return;
+            _ownBodySync = 20;
+            var from = _ownBodySource.sharedMaterials;
+            if (from.Length == 0) return;
+            int n = _ownBody.sharedMesh != null ? Mathf.Max(1, _ownBody.sharedMesh.subMeshCount) : 1;
+            var now = _ownBody.sharedMaterials;
+            bool same = now.Length == n;
+            for (int i = 0; same && i < n; i++) same = now[i] == from[Mathf.Min(i, from.Length - 1)];
+            if (!same)
+            {
+                var mats = new Material[n];
+                for (int i = 0; i < n; i++) mats[i] = from[Mathf.Min(i, from.Length - 1)];
+                _ownBody.sharedMaterials = mats;
+            }
+            if (_ownBodySource.HasPropertyBlock())
+            {
+                if (_ownBodyBlock == null) _ownBodyBlock = new MaterialPropertyBlock();
+                _ownBodySource.GetPropertyBlock(_ownBodyBlock);
+                _ownBody.SetPropertyBlock(_ownBodyBlock);
+            }
+        }
+
+        private static MaterialPropertyBlock _ownBodyBlock;
+
         private static void RefreshVisibilityLists(P2Controller ctl)
         {
             // Player 2 should not see the inside of their own head.
@@ -316,7 +413,11 @@ namespace SplitScreen
                 if (body != null && body.puppet != null)
                 {
                     var sw = body.puppet.GetComponent<PuppetPersonViewModeSwitcher>();
-                    if (!Prefs.HideOwnBody && sw != null && sw.headRenderer != null) _hideForP2 = new Renderer[] { sw.headRenderer };
+                    if (sw == null) sw = body.puppet.GetComponentInChildren<PuppetPersonViewModeSwitcher>(true);
+                    if (sw == null) sw = body.GetComponentInChildren<PuppetPersonViewModeSwitcher>(true);
+                    bool headOnly = !Prefs.HideOwnBody && sw != null && sw.headRenderer != null;
+                    DropOwnBody();
+                    if (headOnly) _hideForP2 = new Renderer[] { sw.headRenderer };
                     else
                     {
                         // everything on the body, except what they hold in their hand
@@ -330,9 +431,15 @@ namespace SplitScreen
                             foreach (var r in all) if (r != null && !r.transform.IsChildOf(item)) keep.Add(r);
                             _hideForP2 = keep.ToArray();
                         }
+                        // ...and in its place the headless body the game gives player 1, on player 2's bones
+                        string why = Prefs.HideOwnBody ? "HidePlayer2Body is on" : BuildOwnBody(body, item);
+                        string how = why == null ? "their own body without the head, as player 1's does" : "no body (" + why + ")";
+                        if (how != _bodyReported) { _bodyReported = how; MelonLogger.Msg("player 2's own view shows " + how + "."); }
                     }
                 }
             }
+
+            try { SyncOwnBody(); } catch { }
 
             // Player 1's own head is invisible to player 1; player 2 should still see it.
             var p1 = Hub.Main != null ? Hub.Main.GetMyAvatar() : null;
@@ -484,6 +591,7 @@ namespace SplitScreen
             SwapViewLights(true);
             if (_testLight != null) _testLight.enabled = true;
             HidePossessTags(true);
+            if (_ownBody != null) _ownBody.forceRenderingOff = false;
             // Player 2 does not see their own body, but it still casts its shadow.
             if (_hideSaved.Length != _hideForP2.Length) _hideSaved = new ShadowCastingMode[_hideForP2.Length];
             for (int i = 0; i < _hideForP2.Length; i++)
@@ -522,6 +630,7 @@ namespace SplitScreen
             SwapViewLights(false);
             if (_testLight != null) _testLight.enabled = false;
             HidePossessTags(false);
+            if (_ownBody != null) _ownBody.forceRenderingOff = true;
             for (int i = 0; i < _hideForP2.Length && i < _hideSaved.Length; i++)
             {
                 var r = _hideForP2[i];
